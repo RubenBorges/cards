@@ -9,11 +9,17 @@
 namespace cards {
 namespace fonts {
 
-static inline std::filesystem::path font_Sony{"cards/fonts/Sony_Sketch_EF.ttf"}; //exceptional
-static inline std::filesystem::path font_Samsung{"cards/fonts/SamsungOne-700.ttf"}; //text only
-static inline std::filesystem::path font_Overpass{"cards/fonts/OverpassMono-Regular.ttf"}; //bit round
-static inline std::filesystem::path font_NotoSans{"cards/fonts/NotoSansSymbols-Regular.ttf"}; //standard 
-static inline std::filesystem::path font_DejaVuSans{"cards/fonts/DejaVuSans.ttf"}; //standard
+namespace {
+inline std::filesystem::path project_root() {
+  return std::filesystem::path(__FILE__).parent_path();
+}
+} // namespace
+
+static inline std::filesystem::path font_Sony{project_root() / "fonts" / "Sony_Sketch_EF.ttf"}; //exceptional
+static inline std::filesystem::path font_Samsung{project_root() / "fonts" / "SamsungOne-700.ttf"}; //text only
+static inline std::filesystem::path font_Overpass{project_root() / "fonts" / "OverpassMono-Regular.ttf"}; //bit round
+static inline std::filesystem::path font_NotoSans{project_root() / "fonts" / "NotoSansSymbols-Regular.ttf"}; //standard 
+static inline std::filesystem::path font_DejaVuSans{project_root() / "fonts" / "DejaVuSans.ttf"}; //standard
 static inline std::vector<std::filesystem::path *> fontPaths = {
   &font_Sony,
   &font_NotoSans,

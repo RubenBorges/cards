@@ -1,3 +1,4 @@
+/* TOY PROGRAM CONCEPT: Battle Cards */
 #pragma once
 #include <string>
 #include <iostream>

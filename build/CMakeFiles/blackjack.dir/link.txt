@@ -1,0 +1,1 @@
+/usr/bin/c++ -Wl,--dependency-file=CMakeFiles/blackjack.dir/link.d CMakeFiles/blackjack.dir/blackjack.cpp.o CMakeFiles/blackjack.dir/cards.cpp.o CMakeFiles/blackjack.dir/renderer.cpp.o -o blackjack  /usr/lib/libsfml-graphics.so /usr/lib/libsfml-window.so /usr/lib/libsfml-system.so

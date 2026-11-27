@@ -5,6 +5,8 @@
 #include <random>
 #include <ranges>
 #include <vector>
+#include <iostream>
+
 namespace cards {
 
 
@@ -48,7 +50,9 @@ Card Deck::dealCard() {
 }
 
 // Reset function: Instantly restores all 52 cards to play in O(1) time
-void Deck::reset() { cards_remaining = 52; }
+void Deck::reset() { 
+  cards_remaining = 52;
+}
 
 bool Deck::isEmpty() const { return cards_remaining == 0; }
 
@@ -132,32 +136,47 @@ inline std::mt19937 &Deck::get_thread_engine() {
 // Dealer Class Definitions
 Dealer::Dealer():deck(){}; // empty constructor
 
-// TODO: HANDLE EMPTY DECK
-Card Dealer::dealCard() {
+
+// In cards.cpp:
+void Dealer::resetAndShuffle() {
+    cardsInPlay.clear();
+    deck.shuffle_deck(); // Resets cards_remaining = 52 and randomizes the array
+}
+
+  Card Dealer::dealCard() {
   Card card{deck.dealCard()};
   if (card.suit == suit::nullsuit) {
-    resetDeckExcluding();   // reset deck
-    card = deck.dealCard(); // deal new card
-  }
-  trackCardsInPlay(
-      card); // Cards being dealt MUST be tracked in case of deck reset
-  return card;
-};
-
-    std::vector<Card> Dealer::n_dealCards(int count) {
-  std::vector<Card> cards;
-  for (int i = 0; i < count; ++i) {
-    Card card{deck.dealCard()};
-    if (card.suit == suit::nullsuit) {
+    if (cardsInPlay.size() >= 52) {
+      resetAndShuffle(); // Safety fallback if all 52 cards are tracked
+    } else {
       resetDeckExcluding();
-      card = deck.dealCard();
+      deck.shuffle_deck();
+      for (const auto &c : cardsInPlay) {
+        deck.removeCard(c);
+      }
     }
-    cards.push_back(card);
-    trackCardsInPlay(
-        card); // Cards being dealt MUST be tracked in case of deck reset
+    card = deck.dealCard();
   }
-  return cards;
-};
+  if (card.suit != suit::nullsuit) {
+    trackCardsInPlay(card);
+  }
+  return card;
+}
+
+std::vector<Card> Dealer::n_dealCards(int count) {
+  std::vector<Card> dealt;
+  dealt.reserve(count);
+  for (int i = 0; i < count; ++i) {
+    dealt.push_back(dealCard()); // Reuse dealCard() so empty-deck logic lives in one place
+  }
+  return dealt;
+}
+// In cards.cpp:
+void Dealer::clearCardsInPlay() {
+    cardsInPlay.clear();
+    deck.reset();
+}
+
 void Dealer::trackCardsInPlay(const Card &card) { cardsInPlay.insert(card); };
 void Dealer::cardRemovedFromPlay(const Card &card) {
   cardsInPlay.erase(card);
@@ -169,69 +188,172 @@ void Dealer::resetDeckExcluding() {
   } // Mark as unavailable
 }
 
+// 1. Score Calculation with Dynamic Ace Handling (11 or 1)
 int Blackjack::calculate_score(const Player &player) const {
-  int score{0};
-  for (auto c : player.hand) {
-    score += deck_value_map[c.value];
-  }
-  return score;
-};
+    int score = 0;
+    int aceCount = 0;
 
-int Blackjack::checkWinCondition() {
-  if (playerScores.empty()) return -2;
+    for (const auto& c : player.hand) {
+        if (c.suit == suit::nullsuit) continue; // Ignore empty-deck sentinel cards
 
-  // Create an index sequence and pick the index with the best valid score
-  std::vector<std::size_t> idx(playerScores.size());
-  std::iota(idx.begin(), idx.end(), 0);
+        if (c.value == 'A') {
+            aceCount++;
+            score += 11;
+        } else if (auto it = deck_value_map.find(c.value); it != deck_value_map.end()) {
+            score += it->second;
+        }
+    }
 
-  auto cmp = [&](std::size_t a, std::size_t b) {
-    int sa = playerScores[a];
-    int sb = playerScores[b];
-    bool a_valid = sa < 22;
-    bool b_valid = sb < 22;
-    if (a_valid != b_valid) return a_valid < b_valid; // false < true -> a < b
-    return sa < sb;
-  };
+    while (score > 21 && aceCount > 0) {
+        score -= 10;
+        aceCount--;
+    }
 
-  auto it = std::ranges::max_element(idx, cmp);
-  if (it == idx.end()) return -2;
-  std::size_t best = *it;
-  if (playerScores[best] < 22) return static_cast<int>(best);
-  return -2;
+    return score;
 }
 
-int Blackjack::Play(int playerCount) {
-  // Add Players to a Player Array
-  std::vector<Player> players;
-  Dealer dealer;
-  int winner {-1};
-  bool GameEndCondition{false};
-  // Initialize Game START state
-  for (auto i = 0; i <= playerCount; ++i) {
-    players.push_back(Player{});
-  } // Initialize Players
-  for (auto player : players) {
-    player.hand = dealer.n_dealCards(2);
-  } // Initialize Playerrs Hands with 2 Cards
-  while (GameEndCondition == false) {
-    // ROUND BEGIN:
-    // Allow Players to check cards and decide action
-    // DRAW CARDS OR PRINT CARDS
-    // Prompt Action
+// 2. Evaluate Winner (Returns winning player index, or -1 if everyone busted)
+int Blackjack::checkWinCondition() {
+    int bestIndex = -1;
+    int bestScore = -1;
 
-    // Update Scores
-    for (int i{0}; auto player : players) {
-      int score = calculate_score(player);
-      playerScores[i++] = score;
+    for (std::size_t i = 0; i < playerScores.size(); ++i) {
+        int s = playerScores[i];
+        if (s <= 21 && s > bestScore) {
+            bestScore = s;
+            bestIndex = static_cast<int>(i);
+        }
     }
-    // Check Win Condition. 
-    if (int condition = checkWinCondition(); condition > -1) {
-      winner = condition;
-      GameEndCondition = true;
+    return bestIndex; // Returns -1 if all players busted (> 21)
+}
+
+void Blackjack::printHand(int playerIndex) const {
+    std::cout << "Player " << playerIndex << " hand: ";
+    for (const auto& c : players[playerIndex].hand) {
+        std::cout << c.value << " ";
     }
-  }
-  return winner;
-};
+    std::cout << "(Score: " << playerScores[playerIndex] << ")\n";
+}
+
+// 3. Multi-Round Game Loop
+int Blackjack::Play(int playerCount) {
+    // Reset game state for a fresh game
+    players.assign(playerCount, Player{});
+    playerScores.assign(playerCount, 0);
+    stood.assign(playerCount, false);
+
+    // Initial Deal: 2 cards per player
+    for (int i = 0; i < playerCount; ++i) {
+        players[i].hand = dealer.n_dealCards(2);
+        playerScores[i] = calculate_score(players[i]);
+        if (playerScores[i] == 21) {
+            stood[i] = true; // Natural Blackjack automatically stands
+        }
+    }
+
+    // Turn-by-turn rounds until every player either stands or busts
+    while (std::ranges::any_of(stood, [](bool s) { return !s; })) {
+        for (int i = 0; i < playerCount; ++i) {
+            if (stood[i]) continue;
+
+            printHand(i);
+            std::cout << "Player " << i << " - (h)it or (s)tand? ";
+            char choice;
+            std::cin >> choice;
+
+            if (choice == 'h' || choice == 'H') {
+                players[i].hand.push_back(dealer.dealCard());
+                playerScores[i] = calculate_score(players[i]);
+                printHand(i);
+
+                if (playerScores[i] > 21) {
+                    std::cout << "Player " << i << " BUSTS!\n";
+                    stood[i] = true;
+                } else if (playerScores[i] == 21) {
+                    stood[i] = true;
+                }
+            } else {
+                stood[i] = true;
+            }
+        }
+    }
+
+    // All turns complete -> determine highest valid hand
+    int winner = checkWinCondition();
+    if (winner != -1) {
+        std::cout << "\nWinner is Player " << winner << " with " << playerScores[winner] << "!\n";
+    } else {
+        std::cout << "\nEveryone busted! No winner.\n";
+    }
+
+    return winner;
+}
+// Add to cards.cpp:
+
+void Blackjack::hit() {
+    if (gameOver) return;
+    players[currentPlayer].hand.push_back(dealer.dealCard());
+    playerScores[currentPlayer] = calculate_score(players[currentPlayer]);
+    if (playerScores[currentPlayer] >= 21) {
+        stood[currentPlayer] = true;
+        advanceTurn();
+    }
+}
+
+void Blackjack::stand() {
+    if (gameOver) return;
+    stood[currentPlayer] = true;
+    advanceTurn();
+}
+// Update advanceTurn() in cards.cpp:
+void Blackjack::startNewGame(int playerCount) {
+      dealer.resetAndShuffle(); // Always restore all 52 cards and shuffle at the start of every round
+    players.assign(playerCount, Player{});
+    playerScores.assign(playerCount, 0);
+    stood.assign(playerCount, false);
+    currentPlayer = 1; // Human player goes first; index 0 is the Dealer
+    winnerIndex = -1;
+    gameOver = false;
+
+    for (int i = 0; i < playerCount; ++i) {
+        players[i].hand = dealer.n_dealCards(2);
+        playerScores[i] = calculate_score(players[i]);
+    }
+
+    // Check for natural 21 immediately
+    if (playerScores[1] == 21 || playerScores[0] == 21) {
+        stood[1] = true;
+        advanceTurn();
+    }
+}
+void Blackjack::advanceTurn() {
+    for (std::size_t i = 1; i < players.size(); ++i) {
+        if (!stood[i]) {
+            currentPlayer = static_cast<int>(i);
+            return;
+        }
+    }
+
+    currentPlayer = 0;
+    bool anyHumanAlive = false;
+    for (std::size_t i = 1; i < players.size(); ++i) {
+        if (playerScores[i] <= 21) anyHumanAlive = true;
+    }
+
+    while (anyHumanAlive && playerScores[0] < 17) {
+        players[0].hand.push_back(dealer.dealCard());
+        playerScores[0] = calculate_score(players[0]);
+    }
+
+    stood[0] = true;
+    gameOver = true;
+    winnerIndex = checkWinCondition();
+
+    dealer.resetAndShuffle(); // Clears in-play cards and shuffles all 52 cards back into the deck
+}
+
+
+bool Blackjack::isGameOver() const { return gameOver; }
 
 // Minimal definitions for ICardGame virtual methods to ensure a vtable is emitted
 int ICardGame::checkWinCondition() { return -2; }

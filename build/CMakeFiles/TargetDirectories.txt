@@ -1,3 +1,0 @@
-/home/boopy/dev/Projects/cards/build/CMakeFiles/blackjack.dir
-/home/boopy/dev/Projects/cards/build/CMakeFiles/edit_cache.dir
-/home/boopy/dev/Projects/cards/build/CMakeFiles/rebuild_cache.dir

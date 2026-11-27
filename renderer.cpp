@@ -63,6 +63,32 @@ void drawCard(sf::RenderTarget &rt, const cards::Card &c, sf::Vector2f pos,
       sf::Vector2f{pos.x + W / 2.f - 16.f, pos.y + H / 2.f - 24.f});
   rt.draw(center);
 }
+// In renderer.cpp (inside namespace cards::render):
+void drawCardBack(sf::RenderTarget &rt, sf::Vector2f pos) {
+  constexpr float W = 80.f;
+  constexpr float H = 120.f;
+
+  // White card border
+  sf::RectangleShape outer({W, H});
+  outer.setPosition(pos);
+  outer.setFillColor(sf::Color::White);
+  outer.setOutlineColor(sf::Color::Black);
+  outer.setOutlineThickness(2.f);
+  rt.draw(outer);
+
+  // Classic red patterned back
+  sf::RectangleShape inner({W - 12.f, H - 12.f});
+  inner.setPosition({pos.x + 6.f, pos.y + 6.f});
+  inner.setFillColor(sf::Color(175, 25, 25));
+  rt.draw(inner);
+}
+// In renderer.cpp (inside namespace cards::render):
+void drawDeckShoe(sf::RenderTarget &rt, sf::Vector2f pos) {
+  // Draw 4 stacked card backs slightly offset to create a 3D deck pile
+  for (int i = 0; i < 4; ++i) {
+    drawCardBack(rt, {pos.x - i * 3.f, pos.y + i * 3.f});
+  }
+}
 
 sf::Sprite makeCardSprite(const cards::Card &c, const sf::Font &font) {
   constexpr unsigned int W = 80;
